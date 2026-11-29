@@ -16,7 +16,7 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 
 ## How I learn
 
-- I am new to Python. I have completed up to 13.11 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/ and I update this number as I learn.
+- I am new to Python. I have completed up to 14.1 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/ and I update this number as I learn.
 - Write only with what I have learned. If something new would really help, stop and tell me its name in one line. I decide.
 - When the code uses something new, show me that piece first and ask me to predict what it does. Stay quiet while I guess. Then run it, and explain a line only when I ask.
 
@@ -31,3 +31,7 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 - opencode reads AGENTS.md natively and only falls back to CLAUDE.md when no AGENTS.md exists. Since AGENTS.md exists, opencode ignores CLAUDE.md.
 - CLAUDE.md contains exactly one line, `@AGENTS.md`, for Claude Code compatibility only. Do not duplicate rules there.
 - Do not create `.claude/` commands or skills. If opencode-specific extensions are ever needed, use `.opencode/` instead.
+
+## Test cases and answers
+
+I decide the test cases and their answers. Never change an expected answer to make a test pass.
