@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 
-def next_send(run_date):
+def next_send(run_date: str) -> str:
     run_day = date.fromisoformat(run_date)
     year = run_day.year
     month = run_day.month + 1

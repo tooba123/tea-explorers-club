@@ -1,4 +1,4 @@
-def check_issue(issue):
+def check_issue(issue: dict[str, str]) -> bool:
     if "title" not in issue or "body" not in issue:
         return False
     if issue["title"] == "" or issue["body"] == "":
@@ -6,7 +6,7 @@ def check_issue(issue):
     return True
 
 
-def check_subject(issue_text):
+def check_subject(issue_text: str) -> list[str]:
     for i, line in enumerate(issue_text.splitlines(), start=1):
         if line.startswith("Subject:"):
             raw = line[len("Subject: ") :]
@@ -18,7 +18,7 @@ def check_subject(issue_text):
     return ["1: subject is missing"]
 
 
-def check_preview(issue_text):
+def check_preview(issue_text: str) -> list[str]:
     for i, line in enumerate(issue_text.splitlines(), start=1):
         if line.startswith("Preview:"):
             raw = line[len("Preview:") :]
@@ -30,15 +30,15 @@ def check_preview(issue_text):
     return ["1: preview is missing"]
 
 
-def check_greeting(issue_text):
+def check_greeting(issue_text: str) -> list[str]:
     for i, line in enumerate(issue_text.splitlines(), start=1):
         if "{{first_name}}" in line:
             return []
     return ["1: greeting is missing {{first_name}}"]
 
 
-def check_main_link(issue_text):
-    links = []
+def check_main_link(issue_text: str) -> list[str]:
+    links: list[tuple[int, str]] = []
     for i, line in enumerate(issue_text.splitlines(), start=1):
         j = 0
         while j < len(line):
@@ -64,7 +64,7 @@ def check_main_link(issue_text):
     return [str(links[1][0]) + ": there must be exactly one main link"]
 
 
-def check_footer(issue_text):
+def check_footer(issue_text: str) -> list[str]:
     lines = issue_text.splitlines()
     if len(lines) < 2:
         return [str(len(lines) if lines else 1) + ": footer is missing"]
@@ -75,8 +75,8 @@ def check_footer(issue_text):
     return [str(len(lines)) + ": footer is missing"]
 
 
-def check_issue_text(issue_text):
-    problems = []
+def check_issue_text(issue_text: str) -> list[str]:
+    problems: list[str] = []
     problems.extend(check_subject(issue_text))
     problems.extend(check_preview(issue_text))
     problems.extend(check_greeting(issue_text))

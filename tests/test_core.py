@@ -1,5 +1,7 @@
 import subprocess
 
+from datetime import date
+
 from tea_explorers_club.checks import (
     check_footer,
     check_greeting,
@@ -75,10 +77,16 @@ def test_consent_count_is_one():
 
 def test_subscribers_joined_in_last_30_days_include_edge():
     subscribers = load_subscribers()
-    joined = subscribers_joined_since_days(subscribers, 30, "2026-11-20")
+    joined = subscribers_joined_since_days(subscribers, 30, date.fromisoformat("2026-11-20"))
     assert len(joined) == 7
     joined_dates = [subscriber["joined_on"] for subscriber in joined]
     assert "2026-10-21" in joined_dates
+
+
+def test_subscribers_joined_since_days_with_text_run_date():
+    subscribers = load_subscribers()
+    joined = subscribers_joined_since_days(subscribers, 30, date.fromisoformat("2026-11-20"))
+    assert len(joined) == 7
 
 
 def test_next_send_is_first_monday_of_next_month():

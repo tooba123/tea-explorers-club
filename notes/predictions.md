@@ -100,3 +100,8 @@ A “character” can mean different things:
 - `test_check_command_prints_problems_and_exits_1` - runs CLI
 
 **Why:** Moving code changes module locations. Python imports fail with `ImportError`/`AttributeError` if a name is not found at the imported path. CLI subprocess tests only depend on the installed command behavior, not internal import paths in tests.
+
+## A date that was really text
+
+- **Crash, or a wrong answer?** Passing the run date as the text `"2026-11-20"` instead of a `date` object might not crash right away in the current code, because `date.fromisoformat(...)` accepts a string. It could give the right answer by accident, or behave unexpectedly if the function/type is later changed. If it does fail, it may crash later where the value is used.
+- **Which is worse?** A wrong/silent answer is worse than a crash, because a crash is obvious and stops you; a wrong answer can quietly send/count the wrong subscribers.

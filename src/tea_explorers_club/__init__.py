@@ -15,7 +15,7 @@ from tea_explorers_club.subscribers import (
 )
 
 
-def main():
+def main() -> None:
     run_date = None
     if "--run-date" in sys.argv:
         index = sys.argv.index("--run-date")
@@ -28,7 +28,9 @@ def main():
         if "--since-days" in sys.argv:
             index = sys.argv.index("--since-days")
             days = int(sys.argv[index + 1])
-            joined = subscribers_joined_since_days(subscribers, days, run_date)
+            joined = subscribers_joined_since_days(
+                subscribers, days, date.fromisoformat(run_date)
+            )
             print(len(joined))
             return
         if "--since" in sys.argv:
