@@ -1,15 +1,23 @@
 import subprocess
 
-from tea_explorers_club.core import (
-    add_subscriber,
+from tea_explorers_club.checks import (
+    check_footer,
+    check_greeting,
     check_issue,
+    check_issue_text,
+    check_main_link,
+    check_preview,
+    check_subject,
+)
+from tea_explorers_club.dates import next_send
+from tea_explorers_club.sending import send_practice
+from tea_explorers_club.subscribers import (
+    add_subscriber,
     count_by_group,
     count_consent,
     count_subscribers,
     is_allowed_email,
     load_subscribers,
-    next_send,
-    send_practice,
     subscribers_joined_since_days,
 )
 
@@ -95,3 +103,119 @@ def test_subscribers_since_counts_joined_in_range():
     )
 
     assert result.stdout.strip() == "12"
+
+
+def test_check_subject_length_excludes_label_and_space():
+    issue_text = "Subject: " + ("A" * 50) + "\n"
+    assert check_subject(issue_text) == []
+
+
+def test_check_preview_valid():
+    issue_text = "Preview: A short look at this week's newsletter.\n"
+    assert check_preview(issue_text) == []
+
+
+def test_check_preview_too_long():
+    issue_text = "Preview: " + ("A" * 91) + "\n"
+    assert check_preview(issue_text) == ["1: preview is too long (more than 90 characters)"]
+
+
+def test_check_greeting_present():
+    issue_text = "Hi {{first_name}},\n"
+    assert check_greeting(issue_text) == []
+
+
+def test_check_greeting_missing():
+    issue_text = "Hi there,\n"
+    assert check_greeting(issue_text) == ["1: greeting is missing {{first_name}}"]
+
+
+def test_check_main_link_one():
+    issue_text = "[Read more](https://example.com/newsletter)\n"
+    assert check_main_link(issue_text) == []
+
+
+def test_check_main_link_two():
+    issue_text = (
+        "[Read more](https://example.com/newsletter)\n"
+        "[Visit site](https://example.com/site)\n"
+    )
+    assert check_main_link(issue_text) == ["2: there must be exactly one main link"]
+
+
+def test_check_footer_valid():
+    issue_text = (
+        "Subject: Hello\n"
+        "Preview: A short look at this week's newsletter.\n\n"
+        "Hi {{first_name}},\n\n"
+        "[Read more](https://example.com/newsletter)\n\n"
+        "Thanks,\n"
+        "Team\n\n"
+        "You're getting this because you signed up.\n"
+        "Unsubscribe: {{unsubscribe_url}}\n"
+    )
+    assert check_footer(issue_text) == []
+
+
+def test_check_issue_text_two_problems():
+    issue_text = (
+        "Subject: Hello\n"
+        "Preview: A short look at this week's newsletter.\n\n"
+        "Hi there,\n\n"
+        "[Read more](https://example.com/newsletter)\n\n"
+        "Thanks,\n"
+        "Team\n"
+    )
+    assert check_issue_text(issue_text) == [
+        "1: greeting is missing {{first_name}}",
+        "9: footer is missing",
+    ]
+
+
+def test_check_command_ok(tmp_path):
+    issue_file = tmp_path / "issue.md"
+    issue_file.write_text(
+        "Subject: Hello\n"
+        "Preview: A short look at this week's newsletter.\n\n"
+        "Hi {{first_name}},\n\n"
+        "[Read more](https://example.com/newsletter)\n\n"
+        "Thanks,\n"
+        "Team\n\n"
+        "You're getting this because you signed up.\n"
+        "Unsubscribe: {{unsubscribe_url}}\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "check", str(issue_file)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == "OK"
+
+
+def test_check_command_prints_problems_and_exits_1(tmp_path):
+    issue_file = tmp_path / "issue.md"
+    issue_file.write_text(
+        "Subject: Hello\n"
+        "Preview: A short look at this week's newsletter.\n\n"
+        "Hi there,\n\n"
+        "[Read more](https://example.com/newsletter)\n\n"
+        "Thanks,\n"
+        "Team\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "check", str(issue_file)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "1: greeting is missing {{first_name}}",
+        "9: footer is missing",
+    ]

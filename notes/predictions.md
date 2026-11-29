@@ -35,3 +35,68 @@ These numbers become the first checks.
 - **Bad date:** If someone retyped a subscriber's `joined_on` as `2026-02-30`, Mailroom will crash.
 - **Last line of error:** `ValueError: day is out of range for month`
 - **Function named:** `subscribers_joined_since_days` in `src/tea_explorers_club/core.py` (from `date.fromisoformat(...)`).
+
+## Issue checks — two cases per rule, each with its expected answer
+
+### Subject
+- **Valid:** `Subject: ` + 50 A's -> `[]`
+- **Too long:** `Subject: ` + 51 A's -> `["1: subject is too long (more than 50 characters)"]` (expected by length rule; exact case may vary)
+
+### Preview
+- **Valid:** `Preview: A short look at this week's newsletter.\n` -> `[]`
+- **Too long:** `Preview: ` + 91 A's + `\n` -> `["1: preview is too long (more than 90 characters)"]`
+
+### Greeting
+- **Present:** `Hi {{first_name}},\n` -> `[]`
+- **Missing:** `Hi there,\n` -> `["1: greeting is missing {{first_name}}"]`
+
+### Main link
+- **One link:** `[Read more](https://example.com/newsletter)\n` -> `[]`
+- **Two links:** two markdown links -> `["2: there must be exactly one main link"]`
+
+### Footer
+- **Valid:** last two lines are `You're getting this because you signed up.` and `Unsubscribe: {{unsubscribe_url}}` -> `[]`
+- **Missing:** footer lines absent -> problem reported at last line (e.g. `["9: footer is missing"]` in full issue text case)
+
+### Whole issue text
+- **Two problems:** missing greeting + missing footer -> `["1: greeting is missing {{first_name}}", "9: footer is missing"]`
+
+## "👍🏽 Thanks for joining" — what is a character?
+
+A “character” can mean different things:
+
+- **Reader sees (grapheme/what looks like one character):** `👍🏽` looks like 1 character to a reader, so the whole subject looks like **20 characters**.
+- **Python `len()` counts Unicode code points:** `👍🏽` is 2 code points (`👍` + skin-tone modifier), so Python’s `len("👍🏽 Thanks for joining")` returns **21**.
+
+| Measure | Count |
+|---|---:|
+| Characters a reader sees | 20 |
+| Python `len()` | 21 |
+
+## One file per job
+
+**Prediction:** Tests that import functions directly from `tea_explorers_club.core` will break when those functions move into new modules, because the import paths in the tests will no longer match where the functions live.
+
+**Likely to break (import errors):**
+- `test_allows_example_and_resend_addresses` - imports `is_allowed_email` from `core`
+- `test_rejects_real_address` - imports `add_subscriber` from `core`
+- `test_check_issue_requires_title_and_body` - imports `check_issue` from `core`
+- `test_send_practice_builds_messages` - imports `send_practice` from `core`
+- `test_total_subscriber_count_is_24` - imports `count_subscribers`, `load_subscribers`
+- `test_group_counts_are_eight_each` - imports `count_by_group`, `load_subscribers`
+- `test_total_consent_count_is_24` / `test_consent_count_is_one` - imports `count_consent`, `load_subscribers`
+- `test_subscribers_joined_in_last_30_days_include_edge` - imports `load_subscribers`, `subscribers_joined_since_days`
+- `test_next_send_is_first_monday_of_next_month` - imports `next_send`
+- `test_check_subject_length_excludes_label_and_space` - imports `check_subject`
+- `test_check_preview_valid` / `test_check_preview_too_long` - imports `check_preview`
+- `test_check_greeting_present` / `test_check_greeting_missing` - imports `check_greeting`
+- `test_check_main_link_one` / `test_check_main_link_two` - imports `check_main_link`
+- `test_check_footer_valid` - imports `check_footer`
+- `test_check_issue_text_two_problems` - imports `check_issue_text`
+
+**Likely to still pass (no direct core function imports; use CLI via subprocess):**
+- `test_subscribers_since_counts_joined_in_range` - runs `uv run tea-explorers-club ...`
+- `test_check_command_ok` - runs CLI
+- `test_check_command_prints_problems_and_exits_1` - runs CLI
+
+**Why:** Moving code changes module locations. Python imports fail with `ImportError`/`AttributeError` if a name is not found at the imported path. CLI subprocess tests only depend on the installed command behavior, not internal import paths in tests.

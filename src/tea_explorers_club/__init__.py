@@ -1,14 +1,15 @@
 import sys
 from datetime import date
 
-from tea_explorers_club.core import (
+from tea_explorers_club.checks import check_issue_text
+from tea_explorers_club.dates import next_send
+from tea_explorers_club.sending import send_practice
+from tea_explorers_club.subscribers import (
     add_subscriber,
     count_by_group,
     count_consent,
     count_subscribers,
     load_subscribers,
-    next_send,
-    send_practice,
     subscribers_joined_since,
     subscribers_joined_since_days,
 )
@@ -44,6 +45,19 @@ def main():
 
     if "next-send" in sys.argv:
         print(next_send(run_date))
+        return
+
+    if "check" in sys.argv:
+        index = sys.argv.index("check")
+        issue_path = sys.argv[index + 1]
+        with open(issue_path, encoding="utf-8") as file:
+            issue_text = file.read()
+        problems = check_issue_text(issue_text)
+        if problems:
+            for problem in problems:
+                print(problem)
+            raise SystemExit(1)
+        print("OK")
         return
 
     subscribers = []
