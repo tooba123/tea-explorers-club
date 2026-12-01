@@ -3,12 +3,15 @@ from datetime import date
 
 from tea_explorers_club.checks import check_issue_text
 from tea_explorers_club.dates import next_send
+from tea_explorers_club.issue import Issue
 from tea_explorers_club.sending import send_practice
 from tea_explorers_club.subscribers import (
+    Subscriber,
     add_subscriber,
     count_by_group,
     count_consent,
     count_subscribers,
+    import_signups,
     load_subscribers,
     subscribers_joined_since,
     subscribers_joined_since_days,
@@ -16,12 +19,10 @@ from tea_explorers_club.subscribers import (
 
 
 def main() -> None:
-    run_date = None
+    run_date = date.today().isoformat()
     if "--run-date" in sys.argv:
         index = sys.argv.index("--run-date")
         run_date = sys.argv[index + 1]
-    else:
-        run_date = date.today().isoformat()
 
     if "subscribers" in sys.argv:
         subscribers = load_subscribers()
@@ -52,9 +53,8 @@ def main() -> None:
     if "check" in sys.argv:
         index = sys.argv.index("check")
         issue_path = sys.argv[index + 1]
-        with open(issue_path, encoding="utf-8") as file:
-            issue_text = file.read()
-        problems = check_issue_text(issue_text)
+        issue = Issue.from_file(issue_path)
+        problems = check_issue_text(issue.text)
         if problems:
             for problem in problems:
                 print(problem)
@@ -62,12 +62,43 @@ def main() -> None:
         print("OK")
         return
 
-    subscribers = []
-    add_subscriber(subscribers, "reader@example.com")
-    add_subscriber(subscribers, "giftbuyer@example.com")
-    issue = {
-        "title": "Welcome to Tea Explorers Club",
-        "body": "Your first cup starts here.",
-    }
+    if "import" in sys.argv:
+        index = sys.argv.index("import")
+        file_path = sys.argv[index + 1]
+        for line in import_signups(file_path):
+            print(line)
+        return
+
+    subscribers: list[Subscriber] = []
+    add_subscriber(
+        subscribers,
+        Subscriber(
+            first_name="Reader",
+            last_name="Example",
+            email="reader@example.com",
+            group="tea-curious",
+            joined_on=date.fromisoformat("2026-11-20"),
+            consent="yes",
+        ),
+    )
+    add_subscriber(
+        subscribers,
+        Subscriber(
+            first_name="Gift",
+            last_name="Buyer",
+            email="giftbuyer@example.com",
+            group="gift-buyers",
+            joined_on=date.fromisoformat("2026-11-20"),
+            consent="yes",
+        ),
+    )
+    issue = Issue.from_text(
+        "Subject: Welcome to Tea Explorers Club\n"
+        "Preview: Your first cup starts here.\n\n"
+        "Hi {{first_name}},\n\n"
+        "Your first cup starts here.\n\n"
+        "You're getting this because you signed up.\n"
+        "Unsubscribe: {{unsubscribe_url}}\n"
+    )
     for message in send_practice(issue, subscribers):
         print(message)

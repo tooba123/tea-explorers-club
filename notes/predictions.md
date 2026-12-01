@@ -105,3 +105,25 @@ A “character” can mean different things:
 
 - **Crash, or a wrong answer?** Passing the run date as the text `"2026-11-20"` instead of a `date` object might not crash right away in the current code, because `date.fromisoformat(...)` accepts a string. It could give the right answer by accident, or behave unexpectedly if the function/type is later changed. If it does fail, it may crash later where the value is used.
 - **Which is worse?** A wrong/silent answer is worse than a crash, because a crash is obvious and stops you; a wrong answer can quietly send/count the wrong subscribers.
+
+## A subscriber is a thing
+
+- **What will `print(subscriber)` show?** Right now a subscriber is a dictionary from `csv.DictReader`, so `print(subscriber)` will show the dict’s key/value pairs, like `{'first_name': 'Ayesha', 'last_name': 'Khan', 'email': 'ayesha.khan@example.com', 'group': 'tea-curious', 'joined_on': '2026-09-14', 'consent': 'waitlist form'}`.
+
+## Marketing sent a messy file
+
+**Shape rules:** email looks like one, group is one of three names (`tea-curious`, `gift-buyers`, `daily-drinkers`), date is a real date, consent is not empty.
+
+| Row | Name | Accept/Reject | Why |
+|---:|---|---|---|
+| 1 | Maria Lopez | Accept | Valid email shape, allowed group, real date, consent present. |
+| 2 | Omar Farooq | Reject | Email is empty / not an email shape. |
+| 3 | Lena Weber | Reject | Consent is empty. |
+| 4 | Kofi Mensah | Reject | Group `Gift Buyers` is not one of the three allowed names. |
+| 5 | Hana Sato | Reject | `21/10/2026` is not a real ISO date. |
+| 6 | Sara Ali | Accept | Shape passes; email/domain is a later business rule. |
+| 7 | Tom Lee | Accept | Shape passes; joined-after-run-date is a later business rule. |
+| 8 | Ines Costa | Accept | Valid email shape, allowed group, real date, consent present. |
+
+**Accepted:** Maria, Sara, Tom, Ines (4)  
+**Rejected:** Omar, Lena, Kofi, Hana (4)

@@ -1,7 +1,14 @@
-def check_issue(issue: dict[str, str]) -> bool:
-    if "title" not in issue or "body" not in issue:
-        return False
-    if issue["title"] == "" or issue["body"] == "":
+from tea_explorers_club.issue import Issue, find_links
+
+
+def check_issue(issue: Issue | dict[str, str]) -> bool:
+    if isinstance(issue, dict):
+        if "title" not in issue or "body" not in issue:
+            return False
+        if issue["title"] == "" or issue["body"] == "":
+            return False
+        return True
+    if issue.subject == "" or issue.body == "":
         return False
     return True
 
@@ -83,3 +90,7 @@ def check_issue_text(issue_text: str) -> list[str]:
     problems.extend(check_main_link(issue_text))
     problems.extend(check_footer(issue_text))
     return problems
+
+
+def check_issue_object(issue: Issue) -> list[str]:
+    return check_issue_text(issue.text)

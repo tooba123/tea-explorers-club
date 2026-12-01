@@ -17,7 +17,7 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 
 ## How I learn
 
-- I am new to Python. I have completed up to 14.2 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/ and I update this number as I learn.
+- I am new to Python. I have completed up to 14.4 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/ and I update this number as I learn.
 - Write only with what I have learned. If something new would really help, stop and tell me its name in one line. I decide.
 - When the code uses something new, show me that piece first and ask me to predict what it does. Stay quiet while I guess. Then run it, and explain a line only when I ask.
 
@@ -36,3 +36,5 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 ## Test cases and answers
 
 I decide the test cases and their answers. Never change an expected answer to make a test pass.
+- Pass Subscriber and Issue objects around, never raw rows or raw text.
+- Data from outside goes through the model before any code uses it.

@@ -11,9 +11,11 @@ from tea_explorers_club.checks import (
     check_preview,
     check_subject,
 )
+from tea_explorers_club.issue import Issue
 from tea_explorers_club.dates import next_send
 from tea_explorers_club.sending import send_practice
 from tea_explorers_club.subscribers import (
+    Subscriber,
     add_subscriber,
     count_by_group,
     count_consent,
@@ -31,9 +33,19 @@ def test_allows_example_and_resend_addresses():
 
 
 def test_rejects_real_address():
-    subscribers = []
+    subscribers: list[Subscriber] = []
     try:
-        add_subscriber(subscribers, "real@person.com")
+        add_subscriber(
+            subscribers,
+            Subscriber(
+                first_name="Real",
+                last_name="Person",
+                email="real@person.com",
+                group="tea-curious",
+                joined_on=date.fromisoformat("2026-11-20"),
+                consent="yes",
+            ),
+        )
     except ValueError:
         pass
     else:
@@ -79,8 +91,8 @@ def test_subscribers_joined_in_last_30_days_include_edge():
     subscribers = load_subscribers()
     joined = subscribers_joined_since_days(subscribers, 30, date.fromisoformat("2026-11-20"))
     assert len(joined) == 7
-    joined_dates = [subscriber["joined_on"] for subscriber in joined]
-    assert "2026-10-21" in joined_dates
+    joined_dates = [subscriber.joined_on for subscriber in joined]
+    assert date.fromisoformat("2026-10-21") in joined_dates
 
 
 def test_subscribers_joined_since_days_with_text_run_date():
@@ -227,3 +239,49 @@ def test_check_command_prints_problems_and_exits_1(tmp_path):
         "1: greeting is missing {{first_name}}",
         "9: footer is missing",
     ]
+
+
+def test_subscriber_full_name():
+    subscriber = Subscriber(
+        first_name="Ayesha",
+        last_name="Khan",
+        email="ayesha.khan@example.com",
+        group="tea-curious",
+        joined_on=date.fromisoformat("2026-09-14"),
+        consent="waitlist form",
+    )
+    assert subscriber.full_name == "Ayesha Khan"
+
+
+def test_issue_01_has_one_link():
+    issue = Issue.from_file("issues/issue-01.md")
+    assert issue.links == ["https://kettlebird.example/steep-club"]
+
+
+def test_personalize_replaces_first_name_only():
+    issue = Issue.from_file("issues/issue-01.md")
+    personalized = issue.personalize("Ayesha")
+    assert "Hi Ayesha," in personalized
+    assert "{{unsubscribe_url}}" in personalized
+
+
+def test_import_new_signups_reports_accepted_and_rejected():
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "import", "data/new-signups.csv"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    accepted = [line for line in lines if "accepted" in line.lower()]
+    rejected = [line for line in lines if "rejected" in line.lower()]
+    assert len(accepted) == 4
+    assert len(rejected) == 4
+    for name in ["Maria Lopez", "Sara Ali", "Tom Lee", "Ines Costa"]:
+        assert any(name in line and "accepted" in line.lower() for line in lines)
+    for name in ["Omar Farooq", "Lena Weber", "Kofi Mensah", "Hana Sato"]:
+        matching = [
+            line for line in lines if name in line and "rejected" in line.lower()
+        ]
+        assert matching
+        assert len(matching[0]) > len(name) + len("rejected")
