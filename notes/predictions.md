@@ -127,3 +127,20 @@ A “character” can mean different things:
 
 **Accepted:** Maria, Sara, Tom, Ines (4)  
 **Rejected:** Omar, Lena, Kofi, Hana (4)
+
+## What the model let through
+
+- **Sara's email domain (`sara.ali@gmail.com`, not `@example.com`/`@resend.dev`) — can live inside the model.** Why: it depends only on the `email` field already on the `Subscriber`. A Pydantic field validator can check the domain when the row is validated.
+- **Tom joined after the run date (`2027-01-15` after `2026-11-20`) — cannot live inside the model.** Why: it depends on outside context, the `run_date` passed into the command. The `Subscriber` model only knows its own fields like `joined_on`, and the project rule is “never read today's date inside the logic; pass the run date in.” So this check belongs in the import/command flow where both subscriber and run date are available.
+
+## Stop everything vs report and carry on
+
+The problem: in step 3 one bad date stopped everything. A real list has thousands of rows, and the person fixing them wants every problem at once, with its row.
+
+| Problem | Stop everything | Report and carry on | Why |
+|---|---|---|---|
+| no file | Yes |  | There is nothing to read. You cannot report row problems if the file is missing. |
+| wrong columns | Yes |  | The file shape is broken. Row data cannot be trusted/mapped to the right fields. |
+| a bad date in one row |  | Yes, with its row | This is one bad row in a readable file. Report which row has the bad date and keep checking the rest. |
+| a Gmail address |  | Yes, with its row | This is one bad row/value. Report which row has the disallowed address and keep checking the rest. |
+| an issue with two links |  | Yes, with its location | The issue can still be checked. Report the problem (with line/location) so the person can fix it; it does not make the file unreadable. |
