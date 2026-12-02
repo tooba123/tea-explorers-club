@@ -268,6 +268,21 @@ def test_check_command_strict_stops_at_first_problem(tmp_path):
     ]
 
 
+def test_check_missing_file_reports_clear_error():
+    env = dict(os.environ)
+    env.pop("VIRTUAL_ENV", None)
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "check", "does-not-exist.md"],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 2
+    assert result.stdout == "file not found: does-not-exist.md\n"
+    assert result.stderr == ""
+
+
 def test_subscriber_full_name():
     subscriber = Subscriber(
         first_name="Ayesha",

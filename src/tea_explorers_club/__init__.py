@@ -54,7 +54,11 @@ def main() -> None:
         index = sys.argv.index("check")
         issue_path = sys.argv[index + 1]
         strict = "--strict" in sys.argv
-        issue = Issue.from_file(issue_path)
+        try:
+            issue = Issue.from_file(issue_path)
+        except FileNotFoundError:
+            print(f"file not found: {issue_path}")
+            raise SystemExit(2)
         problems = check_issue_text(issue.text, strict)
         if problems:
             for problem in problems:
