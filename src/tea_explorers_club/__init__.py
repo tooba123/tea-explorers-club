@@ -75,7 +75,7 @@ def main() -> None:
             lines = import_signups(file_path, import_run_date, strict)
         except FileNotFoundError:
             print(f"file not found: {file_path}")
-            raise SystemExit(1)
+            raise SystemExit(2)
         for line in lines:
             print(line)
         if any(line.startswith("row ") or line.startswith("Error:") for line in lines):

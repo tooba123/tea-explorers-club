@@ -359,6 +359,6 @@ def test_import_missing_file_reports_clear_error():
         env=env,
     )
 
-    assert result.returncode == 1
+    assert result.returncode == 2
     assert result.stdout == "file not found: data/does-not-exist.csv\n"
     assert result.stderr == ""
