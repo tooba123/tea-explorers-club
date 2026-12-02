@@ -65,8 +65,15 @@ def main() -> None:
     if "import" in sys.argv:
         index = sys.argv.index("import")
         file_path = sys.argv[index + 1]
-        for line in import_signups(file_path):
+        import_run_date = None
+        if "--run-date" in sys.argv:
+            run_date_index = sys.argv.index("--run-date")
+            import_run_date = sys.argv[run_date_index + 1]
+        lines = import_signups(file_path, import_run_date)
+        for line in lines:
             print(line)
+        if any(line.startswith("row ") or line.startswith("Error:") for line in lines):
+            raise SystemExit(1)
         return
 
     subscribers: list[Subscriber] = []

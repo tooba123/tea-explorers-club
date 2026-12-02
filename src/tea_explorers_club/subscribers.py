@@ -16,6 +16,13 @@ class Subscriber(BaseModel):
     joined_on: date
     consent: str
 
+    @field_validator("email")
+    @classmethod
+    def email_must_be_allowed_domain(cls, value: EmailStr) -> EmailStr:
+        if not is_allowed_email(str(value)):
+            raise ValueError("email must be at @example.com or @resend.dev")
+        return value
+
     @field_validator("consent")
     @classmethod
     def consent_not_empty(cls, value: str) -> str:
@@ -92,20 +99,38 @@ def subscribers_joined_since(
     return joined
 
 
-def import_signups(path: str) -> list[str]:
+def _format_import_error(
+    row_number: int, field: str, item: dict[str, object], row: dict[str, str | None]
+) -> str:
+    msg = str(item.get("msg", "invalid value"))
+    err_type = str(item.get("type", ""))
+    if err_type.startswith("date"):
+        raw = row.get(field, "")
+        return f"row {row_number}, {field}: invalid date '{raw}'"
+    if msg.startswith("Value error, "):
+        msg = msg.removeprefix("Value error, ")
+    if field == "email" and msg.startswith("value is not a valid email address:"):
+        msg = "value is not a valid email address"
+    return f"row {row_number}, {field}: {msg}"
+
+
+def import_signups(path: str, run_date: str | None = None) -> list[str]:
     lines: list[str] = []
+    run_day = date.fromisoformat(run_date) if run_date is not None else None
     with open(path, newline="") as file:
         reader = csv.DictReader(file)
-        for row in reader:
+        for row_number, row in enumerate(reader, start=1):
             name = f"{row.get('first_name', '')} {row.get('last_name', '')}".strip()
             try:
-                Subscriber.model_validate(row)
-                lines.append(f"accepted: {name}")
+                subscriber = Subscriber.model_validate(row)
+                if run_day is not None and subscriber.joined_on > run_day:
+                    lines.append(
+                        f"row {row_number}, joined_on: joined_on must not be after run date {run_date}"
+                    )
+                else:
+                    lines.append(f"accepted: {name}")
             except ValidationError as error:
-                reasons: list[str] = []
                 for item in error.errors():
                     field = str(item["loc"][0]) if item.get("loc") else "row"
-                    msg = str(item.get("msg", "invalid value"))
-                    reasons.append(f"{field}: {msg}")
-                lines.append(f"rejected: {name} - {'; '.join(reasons)}")
+                    lines.append(_format_import_error(row_number, field, dict(item), row))
     return lines

@@ -11,6 +11,8 @@ from tea_explorers_club.checks import (
     check_preview,
     check_subject,
 )
+from pydantic import ValidationError
+
 from tea_explorers_club.issue import Issue
 from tea_explorers_club.dates import next_send
 from tea_explorers_club.sending import send_practice
@@ -46,7 +48,7 @@ def test_rejects_real_address():
                 consent="yes",
             ),
         )
-    except ValueError:
+    except (ValueError, ValidationError):
         pass
     else:
         assert False
@@ -267,21 +269,26 @@ def test_personalize_replaces_first_name_only():
 
 def test_import_new_signups_reports_accepted_and_rejected():
     result = subprocess.run(
-        ["uv", "run", "tea-explorers-club", "import", "data/new-signups.csv"],
+        [
+            "uv",
+            "run",
+            "tea-explorers-club",
+            "import",
+            "data/new-signups.csv",
+            "--run-date",
+            "2026-11-20",
+        ],
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0
-    lines = result.stdout.splitlines()
-    accepted = [line for line in lines if "accepted" in line.lower()]
-    rejected = [line for line in lines if "rejected" in line.lower()]
-    assert len(accepted) == 4
-    assert len(rejected) == 4
-    for name in ["Maria Lopez", "Sara Ali", "Tom Lee", "Ines Costa"]:
-        assert any(name in line and "accepted" in line.lower() for line in lines)
-    for name in ["Omar Farooq", "Lena Weber", "Kofi Mensah", "Hana Sato"]:
-        matching = [
-            line for line in lines if name in line and "rejected" in line.lower()
-        ]
-        assert matching
-        assert len(matching[0]) > len(name) + len("rejected")
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "accepted: Maria Lopez",
+        "row 2, email: value is not a valid email address",
+        "row 3, consent: consent must not be empty",
+        "row 4, group: Input should be 'tea-curious', 'gift-buyers' or 'daily-drinkers'",
+        "row 5, joined_on: invalid date '21/10/2026'",
+        "row 6, email: email must be at @example.com or @resend.dev",
+        "row 7, joined_on: joined_on must not be after run date 2026-11-20",
+        "accepted: Ines Costa",
+    ]
