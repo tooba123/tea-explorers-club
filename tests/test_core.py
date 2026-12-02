@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 from datetime import date
@@ -338,3 +339,26 @@ def test_import_new_signups_strict_stops_at_first_problem():
         "accepted: Maria Lopez",
         "row 2, email: value is not a valid email address",
     ]
+
+
+def test_import_missing_file_reports_clear_error():
+    env = dict(os.environ)
+    env.pop("VIRTUAL_ENV", None)
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "tea-explorers-club",
+            "import",
+            "data/does-not-exist.csv",
+            "--run-date",
+            "2026-11-20",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == "file not found: data/does-not-exist.csv\n"
+    assert result.stderr == ""

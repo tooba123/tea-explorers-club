@@ -71,7 +71,11 @@ def main() -> None:
             run_date_index = sys.argv.index("--run-date")
             import_run_date = sys.argv[run_date_index + 1]
         strict = "--strict" in sys.argv
-        lines = import_signups(file_path, import_run_date, strict)
+        try:
+            lines = import_signups(file_path, import_run_date, strict)
+        except FileNotFoundError:
+            print(f"file not found: {file_path}")
+            raise SystemExit(1)
         for line in lines:
             print(line)
         if any(line.startswith("row ") or line.startswith("Error:") for line in lines):
