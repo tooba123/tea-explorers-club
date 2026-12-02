@@ -114,7 +114,7 @@ def _format_import_error(
     return f"row {row_number}, {field}: {msg}"
 
 
-def import_signups(path: str, run_date: str | None = None) -> list[str]:
+def import_signups(path: str, run_date: str | None = None, strict: bool = False) -> list[str]:
     lines: list[str] = []
     run_day = date.fromisoformat(run_date) if run_date is not None else None
     with open(path, newline="") as file:
@@ -127,10 +127,14 @@ def import_signups(path: str, run_date: str | None = None) -> list[str]:
                     lines.append(
                         f"row {row_number}, joined_on: joined_on must not be after run date {run_date}"
                     )
+                    if strict:
+                        return lines
                 else:
                     lines.append(f"accepted: {name}")
             except ValidationError as error:
                 for item in error.errors():
                     field = str(item["loc"][0]) if item.get("loc") else "row"
                     lines.append(_format_import_error(row_number, field, dict(item), row))
+                    if strict:
+                        return lines
     return lines

@@ -139,7 +139,7 @@ def test_check_preview_valid():
 
 def test_check_preview_too_long():
     issue_text = "Preview: " + ("A" * 91) + "\n"
-    assert check_preview(issue_text) == ["1: preview is too long (more than 90 characters)"]
+    assert check_preview(issue_text) == ["line 1, preview: preview is too long (more than 90 characters)"]
 
 
 def test_check_greeting_present():
@@ -149,7 +149,7 @@ def test_check_greeting_present():
 
 def test_check_greeting_missing():
     issue_text = "Hi there,\n"
-    assert check_greeting(issue_text) == ["1: greeting is missing {{first_name}}"]
+    assert check_greeting(issue_text) == ["line 1, greeting: greeting is missing {{first_name}}"]
 
 
 def test_check_main_link_one():
@@ -162,7 +162,7 @@ def test_check_main_link_two():
         "[Read more](https://example.com/newsletter)\n"
         "[Visit site](https://example.com/site)\n"
     )
-    assert check_main_link(issue_text) == ["2: there must be exactly one main link"]
+    assert check_main_link(issue_text) == ["line 2, main_link: there must be exactly one main link"]
 
 
 def test_check_footer_valid():
@@ -189,8 +189,8 @@ def test_check_issue_text_two_problems():
         "Team\n"
     )
     assert check_issue_text(issue_text) == [
-        "1: greeting is missing {{first_name}}",
-        "9: footer is missing",
+        "line 1, greeting: greeting is missing {{first_name}}",
+        "line 9, footer: footer is missing",
     ]
 
 
@@ -238,8 +238,32 @@ def test_check_command_prints_problems_and_exits_1(tmp_path):
 
     assert result.returncode == 1
     assert result.stdout.splitlines() == [
-        "1: greeting is missing {{first_name}}",
-        "9: footer is missing",
+        "line 1, greeting: greeting is missing {{first_name}}",
+        "line 9, footer: footer is missing",
+    ]
+
+
+def test_check_command_strict_stops_at_first_problem(tmp_path):
+    issue_file = tmp_path / "issue.md"
+    issue_file.write_text(
+        "Subject: Hello\n"
+        "Preview: A short look at this week's newsletter.\n\n"
+        "Hi there,\n\n"
+        "[Read more](https://example.com/newsletter)\n\n"
+        "Thanks,\n"
+        "Team\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "check", str(issue_file), "--strict"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "line 1, greeting: greeting is missing {{first_name}}",
     ]
 
 
@@ -291,4 +315,26 @@ def test_import_new_signups_reports_accepted_and_rejected():
         "row 6, email: email must be at @example.com or @resend.dev",
         "row 7, joined_on: joined_on must not be after run date 2026-11-20",
         "accepted: Ines Costa",
+    ]
+
+
+def test_import_new_signups_strict_stops_at_first_problem():
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "tea-explorers-club",
+            "import",
+            "data/new-signups.csv",
+            "--run-date",
+            "2026-11-20",
+            "--strict",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "accepted: Maria Lopez",
+        "row 2, email: value is not a valid email address",
     ]

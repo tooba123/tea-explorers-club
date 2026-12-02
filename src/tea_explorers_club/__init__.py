@@ -53,8 +53,9 @@ def main() -> None:
     if "check" in sys.argv:
         index = sys.argv.index("check")
         issue_path = sys.argv[index + 1]
+        strict = "--strict" in sys.argv
         issue = Issue.from_file(issue_path)
-        problems = check_issue_text(issue.text)
+        problems = check_issue_text(issue.text, strict)
         if problems:
             for problem in problems:
                 print(problem)
@@ -69,7 +70,8 @@ def main() -> None:
         if "--run-date" in sys.argv:
             run_date_index = sys.argv.index("--run-date")
             import_run_date = sys.argv[run_date_index + 1]
-        lines = import_signups(file_path, import_run_date)
+        strict = "--strict" in sys.argv
+        lines = import_signups(file_path, import_run_date, strict)
         for line in lines:
             print(line)
         if any(line.startswith("row ") or line.startswith("Error:") for line in lines):

@@ -18,11 +18,11 @@ def check_subject(issue_text: str) -> list[str]:
         if line.startswith("Subject:"):
             raw = line[len("Subject: ") :]
             if raw.strip() == "":
-                return [str(i) + ": subject is empty"]
+                return [f"line {i}, subject: subject is empty"]
             if len(raw) > 50:
-                return [str(i) + ": subject is too long (more than 50 characters)"]
+                return [f"line {i}, subject: subject is too long (more than 50 characters)"]
             return []
-    return ["1: subject is missing"]
+    return ["line 1, subject: subject is missing"]
 
 
 def check_preview(issue_text: str) -> list[str]:
@@ -30,18 +30,18 @@ def check_preview(issue_text: str) -> list[str]:
         if line.startswith("Preview:"):
             raw = line[len("Preview:") :]
             if raw.strip() == "":
-                return [str(i) + ": preview is empty"]
+                return [f"line {i}, preview: preview is empty"]
             if len(raw) > 90:
-                return [str(i) + ": preview is too long (more than 90 characters)"]
+                return [f"line {i}, preview: preview is too long (more than 90 characters)"]
             return []
-    return ["1: preview is missing"]
+    return ["line 1, preview: preview is missing"]
 
 
 def check_greeting(issue_text: str) -> list[str]:
     for i, line in enumerate(issue_text.splitlines(), start=1):
         if "{{first_name}}" in line:
             return []
-    return ["1: greeting is missing {{first_name}}"]
+    return ["line 1, greeting: greeting is missing {{first_name}}"]
 
 
 def check_main_link(issue_text: str) -> list[str]:
@@ -67,28 +67,30 @@ def check_main_link(issue_text: str) -> list[str]:
     if len(links) == 1:
         return []
     if len(links) == 0:
-        return ["1: there must be exactly one main link"]
-    return [str(links[1][0]) + ": there must be exactly one main link"]
+        return ["line 1, main_link: there must be exactly one main link"]
+    return [f"line {links[1][0]}, main_link: there must be exactly one main link"]
 
 
 def check_footer(issue_text: str) -> list[str]:
     lines = issue_text.splitlines()
     if len(lines) < 2:
-        return [str(len(lines) if lines else 1) + ": footer is missing"]
+        return [f"line {len(lines) if lines else 1}, footer: footer is missing"]
     last = lines[-1]
     before_last = lines[-2]
-    if before_last.startswith("You're getting this because") and "Unsubscribe: {{unsubscribe_url}}" in last:
+    if (
+        before_last.startswith("You're getting this because")
+        and "Unsubscribe: {{unsubscribe_url}}" in last
+    ):
         return []
-    return [str(len(lines)) + ": footer is missing"]
+    return [f"line {len(lines)}, footer: footer is missing"]
 
 
-def check_issue_text(issue_text: str) -> list[str]:
+def check_issue_text(issue_text: str, strict: bool = False) -> list[str]:
     problems: list[str] = []
-    problems.extend(check_subject(issue_text))
-    problems.extend(check_preview(issue_text))
-    problems.extend(check_greeting(issue_text))
-    problems.extend(check_main_link(issue_text))
-    problems.extend(check_footer(issue_text))
+    for check in (check_subject, check_preview, check_greeting, check_main_link, check_footer):
+        problems.extend(check(issue_text))
+        if strict and problems:
+            return problems
     return problems
 
 
