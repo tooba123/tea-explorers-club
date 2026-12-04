@@ -16,6 +16,8 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 - Every function has type hints, and pyright must be clean.
 - Report every problem with its row.
 - No traceback for a user's mistake.
+- The key and the address come from the environment.
+- Sending works only against localhost.
 
 ## How I learn
 

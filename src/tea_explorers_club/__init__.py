@@ -1,14 +1,16 @@
 import json
+import os
 import sys
 from datetime import date
 
+import httpx
 from pydantic import ValidationError
 
 from tea_explorers_club.checks import check_issue_text
 from tea_explorers_club.dates import next_send
 from tea_explorers_club.issue import Issue
 from tea_explorers_club.plan import build_plan, check_plan, read_plan, write_plan
-from tea_explorers_club.sending import send_practice
+from tea_explorers_club.sending import send_one, send_practice
 from tea_explorers_club.subscribers import (
     Subscriber,
     add_subscriber,
@@ -56,6 +58,25 @@ def send_from_plan(plan_path: str = "outbox/plan.json") -> int:
             print(problem)
         return 1
     print("OK")
+    return 0
+
+
+def send_one_command(issue_path: str, to: str) -> int:
+    try:
+        issue = Issue.from_file(issue_path)
+    except FileNotFoundError:
+        print(f"file not found: {issue_path}")
+        return 2
+    address = os.environ.get("RESEND_API_URL", "http://localhost:4000")
+    key = os.environ.get("RESEND_API_KEY", "re_practice")
+    with httpx.Client(timeout=10.0) as client:
+        try:
+            result = send_one(issue, to, address, key, client)
+        except ValueError as error:
+            print(error)
+            return 1
+    print(f"status {result.status_code}, id {result.id}")
+    print(f"email status {result.status}")
     return 0
 
 
@@ -125,6 +146,20 @@ def main() -> None:
             print(line)
         if any(line.startswith("row ") or line.startswith("Error:") for line in lines):
             raise SystemExit(1)
+        return
+
+    if "send-one" in sys.argv:
+        index = sys.argv.index("send-one")
+        if len(sys.argv) <= index + 1 or sys.argv[index + 1].startswith("--"):
+            print("send-one needs an issue file")
+            raise SystemExit(1)
+        if "--to" not in sys.argv:
+            print("send-one needs --to <address>")
+            raise SystemExit(1)
+        to = sys.argv[sys.argv.index("--to") + 1]
+        code = send_one_command(sys.argv[index + 1], to)
+        if code != 0:
+            raise SystemExit(code)
         return
 
     if "send" in sys.argv:

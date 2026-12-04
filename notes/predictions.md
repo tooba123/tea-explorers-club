@@ -190,3 +190,10 @@ Predicted answer:
 ```json
 {"id": "0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"}
 ```
+
+**What it actually answered:**
+
+- **Status `200`.** Right.
+- **Body `{"id": "4bc61b1d-80d6-4db4-8a20-2de15580e691"}`** — the id and nothing else. Right.
+- **The status is in two fields, not one.** `GET /emails/<id>` answers `"status": "delivered"` and `"last_event": "email.delivered"`. So `status` is the readable one, and `last_event` carries a prefixed name. Half right: the field was there, but I had the wrong one and the wrong value.
+- **The `{{first_name}}` stays in the text** on a send-one, because there is no subscriber to fill it.

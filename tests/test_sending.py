@@ -1,0 +1,133 @@
+import json
+import os
+import subprocess
+
+import httpx
+import pytest
+
+from tea_explorers_club.issue import Issue
+from tea_explorers_club.sending import is_local_address, send_one
+
+ISSUE_TEXT = (
+    "Subject: The Steep Club opens Monday\n"
+    "Preview: A short look at this week's newsletter.\n\n"
+    "Hi {{first_name}},\n\n"
+    "Read this.\n"
+)
+
+
+def make_client(requests: list[httpx.Request]) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": "0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"})
+        return httpx.Response(
+            200,
+            json={
+                "object": "email",
+                "id": "0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90",
+                "status": "delivered",
+                "last_event": "email.delivered",
+            },
+        )
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_send_one_posts_the_email_and_reads_it_back():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+
+    result = send_one(
+        issue, "delivered@resend.dev", "http://localhost:4000", "re_practice", make_client(requests)
+    )
+
+    assert result.status_code == 200
+    assert result.id == "0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"
+    assert result.status == "delivered"
+
+    assert len(requests) == 2
+    post, get = requests[0], requests[1]
+    assert post.method == "POST"
+    assert str(post.url) == "http://localhost:4000/emails"
+    assert post.headers["authorization"] == "Bearer re_practice"
+    body = json.loads(post.content)
+    assert body["from"] == "onboarding@resend.dev"
+    assert body["to"] == "delivered@resend.dev"
+    assert body["subject"] == "The Steep Club opens Monday"
+    assert body["text"] == issue.body
+    assert get.method == "GET"
+    assert str(get.url) == "http://localhost:4000/emails/0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"
+
+
+def test_send_one_refuses_an_address_that_is_not_localhost():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+
+    with pytest.raises(ValueError, match="localhost"):
+        send_one(issue, "delivered@resend.dev", "https://api.resend.com", "re_practice", make_client(requests))
+
+    assert requests == []
+
+
+def test_send_one_refuses_a_real_recipient_before_any_request():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+
+    with pytest.raises(ValueError, match="real address"):
+        send_one(issue, "sara.ali@gmail.com", "http://localhost:4000", "re_practice", make_client(requests))
+
+    assert requests == []
+
+
+def test_send_one_allows_loopback_address():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+
+    result = send_one(issue, "delivered@resend.dev", "http://127.0.0.1:4000", "re_practice", make_client(requests))
+
+    assert result.status_code == 200
+    assert str(requests[0].url) == "http://127.0.0.1:4000/emails"
+
+
+def test_is_local_address():
+    assert is_local_address("http://localhost:4000")
+    assert is_local_address("https://localhost:4000")
+    assert is_local_address("http://127.0.0.1:4000")
+
+
+def test_is_not_local_address():
+    assert not is_local_address("https://api.resend.com")
+    assert not is_local_address("http://localhost.evil.com:4000")
+
+
+def test_send_one_command_refuses_a_real_recipient(tmp_path):
+    issue_file = tmp_path / "issue.md"
+    issue_file.write_text(ISSUE_TEXT)
+
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "send-one", str(issue_file), "--to", "sara.ali@gmail.com"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "RESEND_API_URL": "http://localhost:4000"},
+    )
+
+    assert result.returncode == 1
+    assert "real address" in result.stdout
+    assert "Traceback" not in result.stderr
+
+
+def test_send_one_command_refuses_a_remote_address(tmp_path):
+    issue_file = tmp_path / "issue.md"
+    issue_file.write_text(ISSUE_TEXT)
+
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "send-one", str(issue_file), "--to", "delivered@resend.dev"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "RESEND_API_URL": "https://api.resend.com"},
+    )
+
+    assert result.returncode == 1
+    assert "localhost" in result.stdout
+    assert "Traceback" not in result.stderr
