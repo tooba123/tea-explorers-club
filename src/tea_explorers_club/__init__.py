@@ -4,6 +4,7 @@ from datetime import date
 from tea_explorers_club.checks import check_issue_text
 from tea_explorers_club.dates import next_send
 from tea_explorers_club.issue import Issue
+from tea_explorers_club.plan import build_plan, write_plan
 from tea_explorers_club.sending import send_practice
 from tea_explorers_club.subscribers import (
     Subscriber,
@@ -16,6 +17,25 @@ from tea_explorers_club.subscribers import (
     subscribers_joined_since,
     subscribers_joined_since_days,
 )
+
+
+def send_dry_run(
+    issue_path: str, run_date: date, out_path: str = "outbox/plan.json"
+) -> int:
+    try:
+        issue = Issue.from_file(issue_path)
+    except FileNotFoundError:
+        print(f"file not found: {issue_path}")
+        return 2
+    problems = check_issue_text(issue.text)
+    if problems:
+        for problem in problems:
+            print(problem)
+        return 1
+    plan = build_plan(issue, load_subscribers(), run_date)
+    write_plan(plan, out_path)
+    print(f"wrote {out_path} with {len(plan.entries)} entries")
+    return 0
 
 
 def main() -> None:
@@ -84,6 +104,17 @@ def main() -> None:
             print(line)
         if any(line.startswith("row ") or line.startswith("Error:") for line in lines):
             raise SystemExit(1)
+        return
+
+    if "send" in sys.argv:
+        index = sys.argv.index("send")
+        issue_path = sys.argv[index + 1]
+        if "--dry-run" not in sys.argv:
+            print("sending is not built yet; use --dry-run")
+            raise SystemExit(2)
+        code = send_dry_run(issue_path, date.fromisoformat(run_date))
+        if code != 0:
+            raise SystemExit(code)
         return
 
     subscribers: list[Subscriber] = []

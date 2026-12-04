@@ -144,3 +144,32 @@ The problem: in step 3 one bad date stopped everything. A real list has thousand
 | a bad date in one row |  | Yes, with its row | This is one bad row in a readable file. Report which row has the bad date and keep checking the rest. |
 | a Gmail address |  | Yes, with its row | This is one bad row/value. Report which row has the disallowed address and keep checking the rest. |
 | an issue with two links |  | Yes, with its location | The issue can still be checked. Report the problem (with line/location) so the person can fix it; it does not make the file unreadable. |
+
+## See the send before it happens
+
+- **The run date is text in the file:** `"run_date": "2026-12-07"`, ISO 8601, once at the top of `plan.json`.
+- **`{{company_address}}` becomes** `12 Leaf Lane, Portland, OR 97201`.
+- **`{{unsubscribe_url}}` becomes** `https://kettlebird.example/unsubscribe`.
+- **Both values are the same in all 24 entries.**
+- **`plan.json` has 24 entries**, one per subscriber, because `data/subscribers.csv` has 24.
+- **Each entry has** `to`, `subject` and `text`.
+- **The first entry is** `ayesha.khan@example.com`, with subject `The Steep Club opens Monday`, and its text starts `Hi Ayesha,`.
+- **No `{{` is left in any text.**
+- **The text is the body only.** It does not contain the `Subject:` or `Preview:` lines.
+- **An issue that fails the check writes no plan.**
+- **Reading the plan back**, the run date comes back as text, and the model turns `"2026-12-07"` into `date(2026, 12, 7)`.
+
+Predicted shape:
+
+```json
+{
+  "run_date": "2026-12-07",
+  "entries": [
+    {
+      "to": "ayesha.khan@example.com",
+      "subject": "The Steep Club opens Monday",
+      "text": "Hi Ayesha,\n\nYou joined our waitlist because..."
+    }
+  ]
+}
+```
