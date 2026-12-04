@@ -197,3 +197,11 @@ Predicted answer:
 - **Body `{"id": "4bc61b1d-80d6-4db4-8a20-2de15580e691"}`** — the id and nothing else. Right.
 - **The status is in two fields, not one.** `GET /emails/<id>` answers `"status": "delivered"` and `"last_event": "email.delivered"`. So `status` is the readable one, and `last_event` carries a prefixed name. Half right: the field was there, but I had the wrong one and the wrong value.
 - **The `{{first_name}}` stays in the text** on a send-one, because there is no subscriber to fill it.
+
+## A failure is not always a status code
+
+A request can fail in different ways, and each needs a different answer. The practice server never checks the key, so a wrong key works there. The real service answers `401`.
+
+- **No subject:** `422`. The request is well-formed JSON, but a required field is missing, so the server refuses to make the email.
+- **An id that does not exist:** `404`. The address is a valid one, but nothing is behind it.
+- **The server switched off:** **no status code at all.** Nothing answers, so there is no response to read a number from; the connection itself fails before any HTTP answer exists. So this one cannot be handled the same way as the other two — it has to be caught where the request is made.
