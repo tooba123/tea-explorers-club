@@ -257,3 +257,122 @@ def test_send_one_command_says_the_practice_server_is_not_running(tmp_path):
     assert "the practice server is not running" in result.stdout
     assert "npx emulate" in result.stdout
     assert "Traceback" not in result.stderr
+
+
+def test_send_plan_one_by_one_waits_before_each_request():
+    from datetime import date
+
+    from tea_explorers_club.plan import Plan, PlanEntry
+    from tea_explorers_club.sending import send_plan
+
+    issue = Issue.from_text(ISSUE_TEXT)
+    plan = Plan(
+        run_date=date.fromisoformat("2026-12-07"),
+        entries=[
+            PlanEntry(to=f"person{i}@resend.dev", subject=issue.subject, text=issue.body)
+            for i in range(24)
+        ],
+    )
+    request_times: list[float] = []
+    post_tos: list[str] = []
+    clock = {"now": 0.0}
+    sleeps: list[float] = []
+
+    def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock["now"] += seconds
+
+    def fake_now() -> float:
+        return clock["now"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            request_times.append(clock["now"])
+            post_tos.append(json.loads(request.content)["to"])
+            return httpx.Response(200, json={"id": f"id-{len(request_times)}"})
+        return httpx.Response(
+            200,
+            json={"id": "id-1", "status": "delivered", "last_event": "email.delivered"},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    report = send_plan(
+        plan,
+        "http://localhost:4000",
+        "re_practice",
+        client,
+        latency=0.3,
+        limit=1,
+        sleep=fake_sleep,
+        now=fake_now,
+    )
+
+    assert len(report.results) == 24
+    assert [result.status for result in report.results] == ["delivered"] * 24
+    assert sleeps == [0.3] * 24
+    assert report.total_seconds == pytest.approx(7.2)
+    assert request_times == pytest.approx([i * 0.3 for i in range(1, 25)])
+    assert post_tos == [f"person{i}@resend.dev" for i in range(24)]
+
+
+def test_send_plan_at_once_with_limit_keeps_order():
+    import threading
+    import time
+    from datetime import date
+
+    from tea_explorers_club.plan import Plan, PlanEntry
+    from tea_explorers_club.sending import send_plan
+
+    issue = Issue.from_text(ISSUE_TEXT)
+    plan = Plan(
+        run_date=date.fromisoformat("2026-12-07"),
+        entries=[
+            PlanEntry(to=f"person{i}@resend.dev", subject=issue.subject, text=issue.body)
+            for i in range(24)
+        ],
+    )
+    active = {"count": 0, "max": 0}
+    lock = threading.Lock()
+
+    def fake_sleep(seconds: float) -> None:
+        with lock:
+            active["count"] += 1
+            if active["count"] > active["max"]:
+                active["max"] = active["count"]
+        time.sleep(seconds)
+        with lock:
+            active["count"] -= 1
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            body = json.loads(request.content)
+            to = body["to"]
+            return httpx.Response(200, json={"id": f"id-{to}"})
+        email_id = str(request.url).split("/")[-1]
+        return httpx.Response(
+            200,
+            json={"id": email_id, "status": "delivered", "last_event": "email.delivered"},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    report = send_plan(
+        plan,
+        "http://localhost:4000",
+        "re_practice",
+        client,
+        latency=0.3,
+        limit=5,
+        sleep=fake_sleep,
+        now=time.monotonic,
+    )
+
+    assert len(report.results) == 24
+    assert [result.id for result in report.results] == [
+        f"id-person{i}@resend.dev" for i in range(24)
+    ]
+    assert [result.status for result in report.results] == ["delivered"] * 24
+    assert active["max"] <= 5
+    assert active["max"] >= 2
+    assert report.total_seconds == pytest.approx(1.5, abs=0.5)

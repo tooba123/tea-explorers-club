@@ -1,3 +1,5 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 import httpx
@@ -5,6 +7,7 @@ from pydantic import BaseModel
 
 from tea_explorers_club.checks import check_issue
 from tea_explorers_club.issue import Issue
+from tea_explorers_club.plan import Plan, PlanEntry
 from tea_explorers_club.subscribers import Subscriber, is_allowed_email
 
 FROM_ADDRESS = "onboarding@resend.dev"
@@ -94,3 +97,35 @@ def send_practice(
             raise ValueError("Refusing to send to a real address: " + email)
         messages.append("Practice copy of '" + issue_title + "' sent to " + email)
     return messages
+
+
+class PlanSendReport(BaseModel):
+    results: list[SendResult]
+    total_seconds: float
+
+
+def send_plan(
+    plan: Plan,
+    address: str,
+    key: str,
+    client: httpx.Client,
+    latency: float = 0.0,
+    limit: int = 1,
+    sleep=time.sleep,
+    now=time.monotonic,
+) -> PlanSendReport:
+    start = now()
+
+    def send_entry(entry: PlanEntry) -> SendResult:
+        sleep(latency)
+        issue = Issue(subject=entry.subject, preview="", body=entry.text, links=[], text="")
+        return send_one(issue, entry.to, address, key, client)
+
+    if limit <= 1:
+        results: list[SendResult] = []
+        for entry in plan.entries:
+            results.append(send_entry(entry))
+    else:
+        with ThreadPoolExecutor(max_workers=limit) as pool:
+            results = list(pool.map(send_entry, plan.entries))
+    return PlanSendReport(results=results, total_seconds=now() - start)

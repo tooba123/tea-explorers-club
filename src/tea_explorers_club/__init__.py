@@ -10,7 +10,7 @@ from tea_explorers_club.checks import check_issue_text
 from tea_explorers_club.dates import next_send
 from tea_explorers_club.issue import Issue
 from tea_explorers_club.plan import build_plan, check_plan, read_plan, write_plan
-from tea_explorers_club.sending import send_one, send_practice
+from tea_explorers_club.sending import send_one, send_plan, send_practice
 from tea_explorers_club.subscribers import (
     Subscriber,
     add_subscriber,
@@ -43,7 +43,11 @@ def send_dry_run(
     return 0
 
 
-def send_from_plan(plan_path: str = "outbox/plan.json") -> int:
+def send_from_plan(
+    plan_path: str = "outbox/plan.json",
+    latency: float | None = None,
+    limit: int = 1,
+) -> int:
     try:
         plan = read_plan(plan_path)
     except FileNotFoundError:
@@ -57,7 +61,24 @@ def send_from_plan(plan_path: str = "outbox/plan.json") -> int:
         for problem in problems:
             print(problem)
         return 1
-    print("OK")
+    if latency is None:
+        print("OK")
+        return 0
+    address = os.environ.get("RESEND_API_URL", "http://localhost:4000")
+    key = os.environ.get("RESEND_API_KEY", "re_practice")
+    with httpx.Client(timeout=10.0) as client:
+        try:
+            report = send_plan(plan, address, key, client, latency=latency, limit=limit)
+        except httpx.ConnectError:
+            print(
+                "the practice server is not running; start it with "
+                "npx emulate@0.12.3 start --service resend"
+            )
+            return 2
+        except ValueError as error:
+            print(error)
+            return 1
+    print(f"sent {len(report.results)} entries in {report.total_seconds:g}s")
     return 0
 
 
@@ -170,7 +191,13 @@ def main() -> None:
 
     if "send" in sys.argv:
         if "--from-plan" in sys.argv:
-            code = send_from_plan()
+            latency = None
+            if "--latency" in sys.argv:
+                latency = float(sys.argv[sys.argv.index("--latency") + 1])
+            limit = 1
+            if "--limit" in sys.argv:
+                limit = int(sys.argv[sys.argv.index("--limit") + 1])
+            code = send_from_plan(latency=latency, limit=limit)
             if code != 0:
                 raise SystemExit(code)
             return
