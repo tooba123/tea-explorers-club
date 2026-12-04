@@ -205,3 +205,8 @@ A request can fail in different ways, and each needs a different answer. The pra
 - **No subject:** `422`. The request is well-formed JSON, but a required field is missing, so the server refuses to make the email.
 - **An id that does not exist:** `404`. The address is a valid one, but nothing is behind it.
 - **The server switched off:** **no status code at all.** Nothing answers, so there is no response to read a number from; the connection itself fails before any HTTP answer exists. So this one cannot be handled the same way as the other two — it has to be caught where the request is made.
+
+## Latency: one by one vs five at a time
+
+- **0.3 seconds per request, 24 emails one by one:** 24 × 0.3 = **7.2 seconds**.
+- **Five at a time:** 24 emails in 5 batches (5 + 5 + 5 + 5 + 4). Each batch waits 0.3 seconds because the 5 requests run at the same time, so 5 × 0.3 = **1.5 seconds**.
