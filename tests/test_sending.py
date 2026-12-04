@@ -80,6 +80,18 @@ def test_send_one_refuses_a_real_recipient_before_any_request():
     assert requests == []
 
 
+def test_send_one_prints_when_the_server_says_the_email_was_created(capsys):
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+
+    send_one(
+        issue, "delivered@resend.dev", "http://localhost:4000", "re_practice", make_client(requests)
+    )
+
+    out = capsys.readouterr().out
+    assert "the server says the email was created: 0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90" in out
+
+
 def test_send_one_allows_loopback_address():
     requests: list[httpx.Request] = []
     issue = Issue.from_text(ISSUE_TEXT)

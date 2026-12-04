@@ -50,6 +50,7 @@ def send_one(
     }
     response = client.post(base + "/emails", headers=headers, json=body)
     answer = SendAnswer.model_validate(response.json())
+    print("the server says the email was created: " + answer.id)
     fetch = client.get(base + "/emails/" + answer.id, headers=headers)
     email = SentEmail.model_validate(fetch.json())
     status = email.status or email.last_event or "unknown"
