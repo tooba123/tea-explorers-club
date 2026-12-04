@@ -72,6 +72,12 @@ def send_one_command(issue_path: str, to: str) -> int:
     with httpx.Client(timeout=10.0) as client:
         try:
             result = send_one(issue, to, address, key, client)
+        except httpx.ConnectError:
+            print(
+                "the practice server is not running; start it with "
+                "npx emulate@0.12.3 start --service resend"
+            )
+            return 2
         except ValueError as error:
             print(error)
             return 1

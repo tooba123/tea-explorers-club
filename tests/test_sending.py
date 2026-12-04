@@ -34,6 +34,36 @@ def make_client(requests: list[httpx.Request]) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 
+def make_client_answering(
+    status_code: int, body: dict[str, object], requests: list[httpx.Request]
+) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(status_code, json=body)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def make_client_answering_the_read_back(
+    status_code: int, body: dict[str, object], requests: list[httpx.Request]
+) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": "0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"})
+        return httpx.Response(status_code, json=body)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def make_client_with_nothing_listening(requests: list[httpx.Request]) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        raise httpx.ConnectError("Connection refused")
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
 def test_send_one_posts_the_email_and_reads_it_back():
     requests: list[httpx.Request] = []
     issue = Issue.from_text(ISSUE_TEXT)
@@ -142,4 +172,88 @@ def test_send_one_command_refuses_a_remote_address(tmp_path):
 
     assert result.returncode == 1
     assert "localhost" in result.stdout
+    assert "Traceback" not in result.stderr
+
+
+def test_send_one_shows_the_servers_message_for_422():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text("Preview: no subject here.\n\nHi {{first_name}},\n\nBody.\n")
+    client = make_client_answering(
+        422,
+        {
+            "statusCode": 422,
+            "name": "validation_error",
+            "message": "Missing required field: subject",
+        },
+        requests,
+    )
+
+    with pytest.raises(
+        ValueError, match="the server refused the email: Missing required field: subject"
+    ):
+        send_one(issue, "delivered@resend.dev", "http://localhost:4000", "re_practice", client)
+
+    assert len(requests) == 1
+
+
+def test_send_one_says_the_id_is_unknown_for_404():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+    client = make_client_answering_the_read_back(
+        404, {"statusCode": 404, "name": "not_found", "message": "Email not found"}, requests
+    )
+
+    with pytest.raises(
+        ValueError, match="unknown email id: 0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"
+    ):
+        send_one(issue, "delivered@resend.dev", "http://localhost:4000", "re_practice", client)
+
+    assert len(requests) == 2
+
+
+def test_send_one_says_the_key_was_rejected_for_401():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+    client = make_client_answering(
+        401,
+        {"statusCode": 401, "name": "validation_error", "message": "API key is invalid"},
+        requests,
+    )
+
+    with pytest.raises(ValueError, match="the key was rejected"):
+        send_one(issue, "delivered@resend.dev", "http://localhost:4000", "re_practice", client)
+
+    assert len(requests) == 1
+
+
+def test_send_one_raises_connect_error_when_nothing_answers():
+    requests: list[httpx.Request] = []
+    issue = Issue.from_text(ISSUE_TEXT)
+
+    with pytest.raises(httpx.ConnectError):
+        send_one(
+            issue,
+            "delivered@resend.dev",
+            "http://localhost:4000",
+            "re_practice",
+            make_client_with_nothing_listening(requests),
+        )
+
+    assert len(requests) == 1
+
+
+def test_send_one_command_says_the_practice_server_is_not_running(tmp_path):
+    issue_file = tmp_path / "issue.md"
+    issue_file.write_text(ISSUE_TEXT)
+
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "send-one", str(issue_file), "--to", "delivered@resend.dev"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "RESEND_API_URL": "http://localhost:4999"},
+    )
+
+    assert result.returncode == 2
+    assert "the practice server is not running" in result.stdout
+    assert "npx emulate" in result.stdout
     assert "Traceback" not in result.stderr

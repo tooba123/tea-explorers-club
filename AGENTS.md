@@ -18,6 +18,7 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 - No traceback for a user's mistake.
 - The key and the address come from the environment.
 - Sending works only against localhost.
+- Handle each status on purpose. Never retry a 4xx.
 
 ## How I learn
 

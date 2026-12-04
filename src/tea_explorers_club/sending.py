@@ -21,6 +21,11 @@ class SentEmail(BaseModel):
     status: str | None = None
 
 
+class ApiError(BaseModel):
+    name: str
+    message: str
+
+
 class SendResult(BaseModel):
     status_code: int
     id: str
@@ -29,6 +34,23 @@ class SendResult(BaseModel):
 
 def is_local_address(address: str) -> bool:
     return urlsplit(address).hostname in LOCAL_HOSTS
+
+
+def server_message(response: httpx.Response) -> str:
+    try:
+        return ApiError.model_validate(response.json()).message
+    except ValueError:
+        return "no message"
+
+
+def check_answer(response: httpx.Response, email_id: str = "") -> None:
+    if response.status_code == 200:
+        return
+    if response.status_code == 401:
+        raise ValueError("the key was rejected: check RESEND_API_KEY")
+    if response.status_code == 404:
+        raise ValueError("unknown email id: " + email_id)
+    raise ValueError("the server refused the email: " + server_message(response))
 
 
 def send_one(
@@ -49,15 +71,19 @@ def send_one(
         "text": issue.body,
     }
     response = client.post(base + "/emails", headers=headers, json=body)
+    check_answer(response)
     answer = SendAnswer.model_validate(response.json())
     print("the server says the email was created: " + answer.id)
     fetch = client.get(base + "/emails/" + answer.id, headers=headers)
+    check_answer(fetch, answer.id)
     email = SentEmail.model_validate(fetch.json())
     status = email.status or email.last_event or "unknown"
     return SendResult(status_code=response.status_code, id=email.id, status=status)
 
 
-def send_practice(issue: Issue | dict[str, str], subscribers: list[Subscriber] | list[str]) -> list[str]:
+def send_practice(
+    issue: Issue | dict[str, str], subscribers: list[Subscriber] | list[str]
+) -> list[str]:
     if not check_issue(issue):
         raise ValueError("Issue needs a title and a body.")
     messages: list[str] = []
