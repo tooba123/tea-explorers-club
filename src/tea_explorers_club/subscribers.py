@@ -67,11 +67,7 @@ def count_by_group(subscribers: list[Subscriber], group: str) -> int:
 
 
 def count_consent(subscribers: list[Subscriber]) -> int:
-    return sum(
-        1
-        for subscriber in subscribers
-        if subscriber.consent.lower() != "waitlist form" and subscriber.consent
-    )
+    return sum(1 for subscriber in subscribers if subscriber.consent)
 
 
 def subscribers_joined_since_days(

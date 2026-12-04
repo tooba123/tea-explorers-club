@@ -83,11 +83,19 @@ def test_group_counts_are_eight_each():
 
 
 def test_total_consent_count_is_24():
-    assert count_consent(load_subscribers()) == 0
+    assert count_consent(load_subscribers()) == 24
 
 
 def test_consent_count_is_one():
-    assert count_consent(load_subscribers()) == 0
+    subscriber = Subscriber(
+        first_name="Ayesha",
+        last_name="Khan",
+        email="ayesha.khan@example.com",
+        group="tea-curious",
+        joined_on=date.fromisoformat("2026-09-14"),
+        consent="waitlist form",
+    )
+    assert count_consent([subscriber]) == 1
 
 
 def test_subscribers_joined_in_last_30_days_include_edge():
