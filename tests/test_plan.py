@@ -4,9 +4,9 @@ import subprocess
 
 from datetime import date
 
-from tea_explorers_club import send_dry_run
+from tea_explorers_club import send_dry_run, send_from_plan
 from tea_explorers_club.issue import Issue
-from tea_explorers_club.plan import build_plan, write_plan
+from tea_explorers_club.plan import build_plan, check_plan, read_plan, write_plan
 from tea_explorers_club.subscribers import load_subscribers
 
 RUN_DATE = date.fromisoformat("2026-12-07")
@@ -21,7 +21,7 @@ BAD_ISSUE_TEXT = (
 )
 
 
-def write_and_read(tmp_path):
+def write_plan_file(tmp_path):
     plan = build_plan(
         Issue.from_file("issues/issue-01.md"),
         load_subscribers(),
@@ -29,6 +29,11 @@ def write_and_read(tmp_path):
     )
     path = tmp_path / "plan.json"
     write_plan(plan, str(path))
+    return path
+
+
+def write_and_read(tmp_path):
+    path = write_plan_file(tmp_path)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -167,3 +172,67 @@ def test_send_dry_run_command_exits_2_for_a_missing_file():
     assert result.returncode == 2
     assert result.stdout == "file not found: does-not-exist.md\n"
     assert result.stderr == ""
+
+
+def write_plan_with_long_subject(tmp_path):
+    path = write_plan_file(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["entries"][0]["subject"] = "A" * 60
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_read_plan_turns_the_text_back_into_a_date(tmp_path):
+    write_plan_file(tmp_path)
+    plan = read_plan(str(tmp_path / "plan.json"))
+    assert plan.run_date == date.fromisoformat("2026-12-07")
+
+
+def test_from_plan_is_ok_for_the_written_plan(tmp_path):
+    write_plan_file(tmp_path)
+    assert send_from_plan(str(tmp_path / "plan.json")) == 0
+
+
+def test_check_plan_catches_a_60_character_subject(tmp_path):
+    plan = read_plan(str(write_plan_with_long_subject(tmp_path)))
+    assert check_plan(plan) == [
+        "entry 1, subject: subject is too long (more than 50 characters)"
+    ]
+
+
+def test_from_plan_returns_1_for_a_60_character_subject(tmp_path):
+    assert send_from_plan(str(write_plan_with_long_subject(tmp_path))) == 1
+
+
+def test_from_plan_returns_2_when_the_plan_file_is_missing(tmp_path):
+    assert send_from_plan(str(tmp_path / "plan.json")) == 2
+
+
+def test_from_plan_returns_2_when_the_plan_is_not_json(tmp_path):
+    path = tmp_path / "plan.json"
+    path.write_text("{ not json", encoding="utf-8")
+    assert send_from_plan(str(path)) == 2
+
+
+def test_from_plan_command_reads_the_plan_it_wrote():
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "tea-explorers-club",
+            "send",
+            "issues/issue-01.md",
+            "--dry-run",
+            "--run-date",
+            "2026-12-07",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    result = subprocess.run(
+        ["uv", "run", "tea-explorers-club", "send", "--from-plan"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert result.stdout.strip() == "OK"

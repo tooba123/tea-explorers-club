@@ -40,3 +40,4 @@ Tea Explorers Club is a command-line tool for one newsletter: Tea Explorers Club
 I decide the test cases and their answers. Never change an expected answer to make a test pass.
 - Pass Subscriber and Issue objects around, never raw rows or raw text.
 - Data from outside goes through the model before any code uses it.
+- JSON read from a file is outside data: it goes through a model too.

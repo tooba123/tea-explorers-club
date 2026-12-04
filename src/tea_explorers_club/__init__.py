@@ -1,10 +1,13 @@
+import json
 import sys
 from datetime import date
+
+from pydantic import ValidationError
 
 from tea_explorers_club.checks import check_issue_text
 from tea_explorers_club.dates import next_send
 from tea_explorers_club.issue import Issue
-from tea_explorers_club.plan import build_plan, write_plan
+from tea_explorers_club.plan import build_plan, check_plan, read_plan, write_plan
 from tea_explorers_club.sending import send_practice
 from tea_explorers_club.subscribers import (
     Subscriber,
@@ -35,6 +38,24 @@ def send_dry_run(
     plan = build_plan(issue, load_subscribers(), run_date)
     write_plan(plan, out_path)
     print(f"wrote {out_path} with {len(plan.entries)} entries")
+    return 0
+
+
+def send_from_plan(plan_path: str = "outbox/plan.json") -> int:
+    try:
+        plan = read_plan(plan_path)
+    except FileNotFoundError:
+        print(f"file not found: {plan_path}")
+        return 2
+    except (json.JSONDecodeError, ValidationError):
+        print(f"not a valid plan: {plan_path}")
+        return 2
+    problems = check_plan(plan)
+    if problems:
+        for problem in problems:
+            print(problem)
+        return 1
+    print("OK")
     return 0
 
 
@@ -107,6 +128,11 @@ def main() -> None:
         return
 
     if "send" in sys.argv:
+        if "--from-plan" in sys.argv:
+            code = send_from_plan()
+            if code != 0:
+                raise SystemExit(code)
+            return
         index = sys.argv.index("send")
         issue_path = sys.argv[index + 1]
         if "--dry-run" not in sys.argv:

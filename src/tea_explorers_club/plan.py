@@ -5,6 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
+from tea_explorers_club.checks import MAX_SUBJECT_LENGTH
 from tea_explorers_club.issue import Issue
 from tea_explorers_club.subscribers import Subscriber
 
@@ -40,6 +41,22 @@ def build_plan(issue: Issue, subscribers: list[Subscriber], run_date: date) -> P
             )
         )
     return Plan(run_date=run_date, entries=entries)
+
+
+def read_plan(path: str) -> Plan:
+    with open(path, encoding="utf-8") as file:
+        data = json.load(file)
+    return Plan.model_validate(data)
+
+
+def check_plan(plan: Plan) -> list[str]:
+    problems: list[str] = []
+    for index, entry in enumerate(plan.entries, start=1):
+        if len(entry.subject) > MAX_SUBJECT_LENGTH:
+            problems.append(
+                f"entry {index}, subject: subject is too long (more than {MAX_SUBJECT_LENGTH} characters)"
+            )
+    return problems
 
 
 def write_plan(plan: Plan, path: str) -> None:

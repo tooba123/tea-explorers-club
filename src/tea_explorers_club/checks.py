@@ -1,5 +1,8 @@
 from tea_explorers_club.issue import Issue, find_links
 
+MAX_SUBJECT_LENGTH = 50
+MAX_PREVIEW_LENGTH = 90
+
 
 def check_issue(issue: Issue | dict[str, str]) -> bool:
     if isinstance(issue, dict):
@@ -19,8 +22,10 @@ def check_subject(issue_text: str) -> list[str]:
             raw = line[len("Subject: ") :]
             if raw.strip() == "":
                 return [f"line {i}, subject: subject is empty"]
-            if len(raw) > 50:
-                return [f"line {i}, subject: subject is too long (more than 50 characters)"]
+            if len(raw) > MAX_SUBJECT_LENGTH:
+                return [
+                    f"line {i}, subject: subject is too long (more than {MAX_SUBJECT_LENGTH} characters)"
+                ]
             return []
     return ["line 1, subject: subject is missing"]
 
@@ -31,8 +36,10 @@ def check_preview(issue_text: str) -> list[str]:
             raw = line[len("Preview:") :]
             if raw.strip() == "":
                 return [f"line {i}, preview: preview is empty"]
-            if len(raw) > 90:
-                return [f"line {i}, preview: preview is too long (more than 90 characters)"]
+            if len(raw) > MAX_PREVIEW_LENGTH:
+                return [
+                    f"line {i}, preview: preview is too long (more than {MAX_PREVIEW_LENGTH} characters)"
+                ]
             return []
     return ["line 1, preview: preview is missing"]
 
