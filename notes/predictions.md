@@ -173,3 +173,20 @@ Predicted shape:
   ]
 }
 ```
+
+## One email to the practice server
+
+**The request:** `POST http://localhost:4000/emails`, the key in a header (`Authorization: Bearer re_practice`), and a JSON body holding `from`, `to`, `subject` and `text`.
+
+- **Status code for a good email:** `200`, not `201`. `201 Created` is the textbook answer for making something new, but this server copies Resend, and Resend answers `200 OK` when it accepts an email.
+- **What is in the body:** JSON with a single field, `id`, a UUID-style string. Nothing else — no `subject`, no `to`, no `text`, no `status`.
+- **The id is the receipt:** it points at the email the server made.
+- **Reading the email back:** `GET /emails/<id>` returns the whole email, and the field that says how it is doing is `last_event`, which reads `delivered` on the practice server. "Print its status" means print `last_event`.
+- **Unsure:** whether that field is called `last_event` or `status`. Check with `curl` before reading it in code.
+- **For the code later:** the `id` comes out of JSON, and JSON from a response is outside data, so it goes through a model.
+
+Predicted answer:
+
+```json
+{"id": "0f4b2c1e-8a3d-4f6b-9c7e-2d5a1b8e4c90"}
+```
